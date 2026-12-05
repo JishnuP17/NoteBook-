@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Route,Routes,useLocation,useNavigate,useParams} from 'react-router-dom';
-import {ArrowLeft,BookOpen,CalendarDays,Check,ChevronLeft,ChevronRight,Files,FolderOpen,Plus,Search,Sun,Moon,Trash2,X} from 'lucide-react';
+import {ArrowLeft,BookOpen,CalendarDays,Check,ChevronLeft,ChevronRight,Files,FolderOpen,LockKeyhole,LogOut,Plus,Search,Sun,Moon,Trash2,X} from 'lucide-react';
 import {Sidebar} from './components/Sidebar';
 import {NotebookCard} from './components/NotebookCard';
 import {Editor} from './components/Editor';
@@ -14,6 +14,7 @@ function Workspace(){
  const nav=useNavigate(),loc=useLocation(),{notebookId:rawNotebookId,pageId:rawPageId}=useParams();
  const notebookId=Number(rawNotebookId)||null,pageId=Number(rawPageId)||null;
  const [notebooks,setNotebooks]=useState<Notebook[]>([]),[pages,setPages]=useState<Page[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [authReady,setAuthReady]=useState(false),[authProtected,setAuthProtected]=useState(false),[authenticated,setAuthenticated]=useState(false),[loginPassword,setLoginPassword]=useState(''),[authError,setAuthError]=useState('');
  const [globalSearch,setGlobalSearch]=useState(false),[query,setQuery]=useState(''),[pageQuery,setPageQuery]=useState('');
  const [dialog,setDialog]=useState<'create'|'edit'|null>(null),[target,setTarget]=useState<Notebook|null>(null),[name,setName]=useState(''),[description,setDescription]=useState(''),[color,setColor]=useState('#71866b');
  const [pageTitle,setPageTitle]=useState(''),[pageDate,setPageDate]=useState(localToday()),[content,setContent]=useState(''),[saveStatus,setSaveStatus]=useState('Saved'),[dark,setDark]=useState(false);
@@ -22,8 +23,9 @@ function Workspace(){
  const current=pages.find(p=>p.id===pageId)||null;
 
  const reloadNotebooks=useCallback(async()=>{try{setError('');setNotebooks(await api.notebooks())}catch(e){setError(e instanceof Error?e.message:'Could not connect to the backend')}finally{setLoading(false)}},[]);
- useEffect(()=>{reloadNotebooks()},[reloadNotebooks]);
- useEffect(()=>{setPageQuery('');if(notebookId){api.pages(notebookId).then(setPages).catch(e=>setError(e.message))}else setPages([])},[notebookId,loc.key]);
+ useEffect(()=>{api.authStatus().then(result=>{setAuthProtected(result.protected);setAuthenticated(result.authenticated)}).catch(()=>{setAuthProtected(true);setAuthenticated(false);setAuthError('Unable to connect to the sign-in service.')}).finally(()=>setAuthReady(true))},[]);
+ useEffect(()=>{if(authenticated)reloadNotebooks()},[authenticated,reloadNotebooks]);
+ useEffect(()=>{setPageQuery('');if(authenticated&&notebookId){api.pages(notebookId).then(setPages).catch(e=>setError(e.message))}else setPages([])},[authenticated,notebookId,loc.key]);
  useEffect(()=>{if(current){setPageTitle(current.title);setPageDate(current.page_date);setContent(current.content||'')}},[current?.id]);
 
  const openNotebook=(id:number)=>nav(`/notebooks/${id}`);
@@ -38,6 +40,8 @@ function Workspace(){
  const deleteNotebook=async(notebook:Notebook)=>{if(!window.confirm(`Delete “${notebook.title}” and all its pages?`))return;try{await api.deleteNotebook(notebook.id);if(notebook.id===notebookId)nav('/');await reloadNotebooks()}catch(e){setError(e instanceof Error?e.message:'Unable to delete notebook')}};
  const createPage=async()=>{if(!notebookId)return;try{const page=await api.createPage(notebookId,{title:'Untitled page',content:'',page_date:localToday(),position:pages.length});setPages(old=>[...old,page]);await reloadNotebooks();openPage(page)}catch(e){setError(e instanceof Error?e.message:'Unable to create page')}};
  const deletePage=async()=>{if(!current)return;if(!window.confirm(`Delete “${current.title}”?`))return;try{await api.deletePage(current.id);nav(`/notebooks/${notebookId}`);setPages(old=>old.filter(p=>p.id!==current.id));await reloadNotebooks()}catch(e){setError(e instanceof Error?e.message:'Unable to delete page')}};
+ const signIn=async(event:React.FormEvent)=>{event.preventDefault();setAuthError('');try{const result=await api.login(loginPassword);setAuthProtected(result.protected);setAuthenticated(result.authenticated);setLoginPassword('')}catch(e){setAuthError(e instanceof Error?e.message:'Unable to sign in')}};
+ const signOut=async()=>{await api.logout();setAuthenticated(false);setPages([]);setNotebooks([]);nav('/')};
 
  useEffect(()=>{
    if(!current)return;
@@ -47,10 +51,13 @@ function Workspace(){
  },[current?.id,pageTitle,pageDate,content,reloadNotebooks]);
  useEffect(()=>{const key=(event:KeyboardEvent)=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setGlobalSearch(v=>!v)}if(event.key==='Escape'){setGlobalSearch(false);setDialog(null)}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
 
+ if(!authReady)return <div className={`app${dark?' dark':''}`}><div className="auth-loading"><span className="spinner"/>Checking access…</div></div>;
+ if(authProtected&&!authenticated)return <div className={`app${dark?' dark':''}`}><section className="login-screen"><form className="login-card" onSubmit={signIn}><div className="login-mark"><LockKeyhole size={23}/></div><span className="overline">PRIVATE NOTEBOOK</span><h1>Welcome back.</h1><p>Sign in to open your personal library.</p><label>Notebook password<input autoFocus type="password" autoComplete="current-password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} placeholder="Enter your password"/></label>{authError&&<div className="login-error">{authError}</div>}<button className="button primary login-submit" disabled={!loginPassword}>Sign in</button><small>Your notes are private to your account.</small></form></section></div>;
+
  return <div className={`app${dark?' dark':''}`}>
   <Sidebar notebooks={notebooks} active={notebookId} onHome={()=>nav('/')} onNotebook={openNotebook} onSearch={()=>{setQuery('');setGlobalSearch(true)}} onNew={()=>openForm('create')}/>
   <main className="main-area">
-   <header className="topbar"><div className="crumbs"><button onClick={()=>nav('/')}>My library</button>{active&&<><ChevronRight size={15}/><button onClick={()=>openNotebook(active.id)}>{active.title}</button></>}{current&&<><ChevronRight size={15}/><span>{current.title}</span></>}</div><div className="top-actions">{current&&<span className="save-state"><i className={saveStatus==='Saving…'?'saving':''}/>{saveStatus}</span>}<button className="icon-button" aria-label="Toggle theme" onClick={()=>setDark(v=>!v)}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button><div className="avatar avatar-small">J</div></div></header>
+   <header className="topbar"><div className="crumbs"><button onClick={()=>nav('/')}>My library</button>{active&&<><ChevronRight size={15}/><button onClick={()=>openNotebook(active.id)}>{active.title}</button></>}{current&&<><ChevronRight size={15}/><span>{current.title}</span></>}</div><div className="top-actions">{current&&<span className="save-state"><i className={saveStatus==='Saving…'?'saving':''}/>{saveStatus}</span>}{authProtected&&<button className="icon-button" aria-label="Sign out" title="Sign out" onClick={signOut}><LogOut size={17}/></button>}<button className="icon-button" aria-label="Toggle theme" onClick={()=>setDark(v=>!v)}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button><div className="avatar avatar-small">J</div></div></header>
    {error&&<div className="error-banner">{error}</div>}
    {loading?<div className="loading"><span className="spinner"/> Loading library…</div>:current?<section className="page-screen">
     <div className="page-screen-head"><button className="back-link" onClick={()=>nav(`/notebooks/${notebookId}`)}><ArrowLeft size={16}/>{active?.title||'Notebook'}</button><div className="page-nav"><button className="icon-button" disabled={pageIndex<=0} onClick={()=>openPage(orderedPages[pageIndex-1])}><ChevronLeft size={18}/></button><span>{pageIndex+1} / {pages.length}</span><button className="icon-button" disabled={pageIndex===orderedPages.length-1} onClick={()=>openPage(orderedPages[pageIndex+1])}><ChevronRight size={18}/></button><button className="icon-button delete-page" onClick={deletePage} aria-label="Delete page"><Trash2 size={16}/></button></div></div>

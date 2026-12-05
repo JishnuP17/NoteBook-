@@ -115,3 +115,26 @@ digital-notebook/
 cd frontend
 npm run build
 ```
+
+## Deploy on the free profile
+
+The repository includes a Render Blueprint (`render.yaml`) and a multi-stage `Dockerfile`. The single web service builds the Vite frontend, serves it through FastAPI, and uses PostgreSQL for durable notebook storage.
+
+1. Create a free PostgreSQL project with [Neon](https://neon.com/) and copy its connection URL. Use the pooled URL and keep its SSL parameters.
+2. In Render, create a Blueprint from the `main` branch of this GitHub repository. Render reads `render.yaml` from the repository root.
+3. When prompted, set `DATABASE_URL` to the Neon connection URL and choose a long, unique `NOTEBOOK_PASSWORD`. Render generates `SESSION_SECRET` for the signed, secure login cookie.
+4. Deploy the Blueprint and use the `onrender.com` address Render provides. Stillnote will ask for the notebook password before opening the library.
+
+The free Render web service can sleep after inactivity, so the first request after a quiet period can take longer. Neon’s free plan has usage limits; check its current [plan details](https://neon.com/pricing). Do not remove the production checks for `DATABASE_URL` and `NOTEBOOK_PASSWORD`: they prevent deployment with an ephemeral SQLite database or an open notebook.
+
+The hosted Neon database is separate from the local SQLite database and starts empty. Local notebook data is not transferred by the deployment setup.
+
+## Deployment environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection URL for hosted deployments. SQLite is used locally when this is unset. |
+| `NOTEBOOK_PASSWORD` | Enables the private single-user login in production. |
+| `SESSION_SECRET` | Signs the secure login session cookie. Generate a unique secret; Render Blueprint generates one automatically. |
+| `ENVIRONMENT` | Set to `production` to require PostgreSQL and a notebook password, and mark session cookies secure. |
+| `CORS_ORIGINS` | Optional comma-separated allowed origins when hosting the frontend separately. |

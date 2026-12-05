@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: stillnote
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: digital-notebook
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: NOTEBOOK_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false

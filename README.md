@@ -19,6 +19,10 @@ Then open [http://localhost:5173](http://localhost:5173). The FastAPI documentat
 
 The first run creates a backend virtual environment, installs the Python and JavaScript dependencies, creates the SQLite database, and starts both services. The launcher can be run again to restart the app.
 
+## Free online deployment
+
+The project includes a Render Blueprint and Dockerfile for a private hosted deployment. It serves the built frontend and API from one service and uses Neon PostgreSQL for durable data. See the [deployment instructions](digital-notebook/README.md#deploy-on-the-free-profile). Hosted setup requires a Neon database URL and a private notebook password in Render’s environment settings. Existing local SQLite notes are not copied automatically.
+
 ## What’s included
 
 - Notebook creation, editing, cover colors, page counts, and deletion.
