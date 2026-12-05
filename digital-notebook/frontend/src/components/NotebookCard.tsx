@@ -1,0 +1,5 @@
+import {BookOpen,ArrowUpRight,MoreHorizontal} from 'lucide-react';
+import type {Notebook} from '../types';
+export function NotebookCard({notebook,onOpen,onEdit,onDelete}:{notebook:Notebook;onOpen:()=>void;onEdit:()=>void;onDelete:()=>void}){
+ return <article className="notebook-card"><button className="book-cover" style={{'--cover':notebook.cover_color} as React.CSSProperties} onClick={onOpen}><span className="cover-icon"><BookOpen size={21}/></span><strong>{notebook.title}</strong><span className="cover-description">{notebook.description||'A quiet space for your ideas'}</span><span className="cover-bottom">{notebook.page_count} {notebook.page_count===1?'page':'pages'} <span>Open notebook ↗</span></span></button><div className="card-caption"><button onClick={onOpen}>{notebook.title}<ArrowUpRight size={15}/></button><details><summary><MoreHorizontal size={18}/></summary><div className="menu-pop"><button onClick={onEdit}>Edit notebook</button><button className="danger-text" onClick={onDelete}>Delete notebook</button></div></details></div></article>
+}
